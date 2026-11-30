@@ -64,18 +64,91 @@
 
 ---
 
-## 5. Hướng dẫn Cài đặt & Khởi chạy
+## 5. Cấu trúc Thư mục
+
+```text
+.
+├── api/                 # Backend (Node.js + Express + ws + sharp + PostgreSQL)
+├── frontend/            # Frontend (React + TypeScript + Vite + Tailwind CSS + Tiptap)
+├── CONTRACT.md          # Đặc tả hợp đồng giao tiếp HTTP & WebSocket
+└── package.json         # Script điều phối cho cả api/ và frontend/
+```
+
+---
+
+## 6. Hướng dẫn Cài đặt & Khởi chạy
+
+### Yêu cầu môi trường
+- **Node.js** `>= 20` và **npm** `>= 10`
+- **PostgreSQL** (ví dụ Supabase PostgreSQL)
+
+---
+
+### Bước 1: Cài đặt thư viện
+Chạy tại thư mục gốc của dự án:
+```bash
+npm run install:api
+npm run install:frontend
+```
+
+---
+
+### Bước 2: Cấu hình biến môi trường
+
+#### 1. Backend (`api/.env`)
+Tạo file `api/.env` từ `api/.env.example` và điền chuỗi kết nối PostgreSQL:
+```env
+DATABASE_URL=postgresql://<user>:<password>@<host>:<port>/<database>
+PORT=4000
+```
+
+#### 2. Frontend (`frontend/.env.local`) *(Tùy chọn)*
+- **Nếu chạy cả Backend và Frontend trên cùng 1 máy** (hoặc truy cập từ máy khác qua IP LAN khi Backend chạy cùng máy): **Không cần tạo file này**, Frontend mặc định kết nối tới `http://<hostname>:4000` (và tự dò IP LAN nếu cần).
+- **Nếu Backend chạy ở một máy khác trong mạng LAN / Radmin VPN**, tạo file `frontend/.env.local` (tham khảo `frontend/.env.example`) và trỏ tới IP máy Backend:
+  ```env
+  VITE_API_URL=http://<IP_MAY_BACKEND>:4000
+  ```
+
+---
+
+### Bước 3: Khởi tạo Database (chỉ cần chạy lần đầu)
+```bash
+npm run db:init
+```
+Lệnh này sẽ tạo 3 bảng (`rooms`, `images`, `messages`) và seed sẵn 2 phòng mặc định (`# Chung`, `# Web`).
+
+---
+
+### Bước 4: Khởi chạy ứng dụng
+Mở **2 terminal** tại thư mục gốc của dự án:
+
+**Terminal 1 — Chạy Backend (cổng `4000`):**
+```bash
+npm run dev:api
+```
+*(Terminal sẽ hiển thị URL Local `http://localhost:4000` và URL LAN để máy khác kết nối vào.)*
+
+**Terminal 2 — Chạy Frontend (cổng `5173`):**
+```bash
+npm run dev:frontend
+```
+Mở trình duyệt tại **`http://localhost:5173/`** trên nhiều tab để sử dụng và kiểm thử.
+
+---
+
+### Bước 5: Chạy Kiểm thử & Build
 
 ```bash
-# 1. Cài đặt thư viện Backend
-npm --prefix api install
+# Kiểm thử đơn vị & component của Frontend (Vitest)
+npm run test:frontend
 
-# 2. Khởi tạo bảng & seed dữ liệu trên Supabase
-npm --prefix api run db:init
+# Kiểm tra TypeScript và build production cho Frontend
+npm run build:frontend
 
-# 3. Chạy server Backend (cổng 4000, tự động in IP LAN cho máy Frontend)
-npm --prefix api run dev
+# Kiểm thử pipeline sanitize & upload ảnh của Backend
+npm run test:step2
 
-# 4. Chạy bộ kiểm thử tự động 10 kịch bản nghiệm thu
-npm --prefix api run test:acceptance
+# Kiểm thử nghiệm thu toàn trình 10 kịch bản (Backend + PostgreSQL)
+npm run test:acceptance
 ```
+
