@@ -25,6 +25,7 @@ export function App() {
     return sessionStorage.getItem(SESSION_ROOM_KEY);
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [scrollToBottomTrigger, setScrollToBottomTrigger] = useState(0);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem(SIDEBAR_OPEN_KEY);
@@ -177,13 +178,17 @@ export function App() {
           currentDisplayName={displayName}
           isLoadingHistory={isLoadingHistory}
           historyError={historyError}
+          scrollToBottomTrigger={scrollToBottomTrigger}
           onRetry={retryMessage}
           onDismissFailed={dismissFailedMessage}
         />
 
         <MessageComposer
           roomId={activeRoomId}
-          onSend={(html, image) => sendMessage({ html, image })}
+          onSend={(html, image) => {
+            sendMessage({ html, image });
+            setScrollToBottomTrigger((n) => n + 1);
+          }}
         />
       </main>
     </div>

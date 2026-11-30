@@ -9,6 +9,7 @@ interface MessageListProps {
   currentDisplayName: string;
   isLoadingHistory: boolean;
   historyError: string | null;
+  scrollToBottomTrigger?: number;
   onRetry: (clientMessageId: string) => void;
   onDismissFailed: (clientMessageId: string) => void;
 }
@@ -18,6 +19,7 @@ export function MessageList({
   currentDisplayName,
   isLoadingHistory,
   historyError,
+  scrollToBottomTrigger = 0,
   onRetry,
   onDismissFailed,
 }: MessageListProps) {
@@ -47,6 +49,16 @@ export function MessageList({
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages]);
+
+  useEffect(() => {
+    if (scrollToBottomTrigger > 0) {
+      isNearBottomRef.current = true;
+      setShowScrollBottomBtn(false);
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      });
+    }
+  }, [scrollToBottomTrigger]);
 
   return (
     <>

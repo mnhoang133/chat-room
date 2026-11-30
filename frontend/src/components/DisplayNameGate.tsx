@@ -77,7 +77,7 @@ export function DisplayNameGate({
 
   return (
     <div className="relative min-h-screen chat-canvas-bg flex items-center justify-center p-4 transition-colors">
-      <div className="absolute right-4 top-4 flex items-center gap-2">
+      <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
         <ThemePicker
           isNightShift={isNightShift}
           onToggleNightShift={onToggleNightShift}

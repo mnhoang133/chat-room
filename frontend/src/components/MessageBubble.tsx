@@ -64,45 +64,80 @@ export function MessageBubble({
           )}
         </div>
 
-        <div
-          className={`rounded-2xl px-4 py-2.5 shadow-xs transition-colors ${
-            isFailed
-              ? 'border border-red-200 bg-red-50 text-stone-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-stone-100'
-              : isOwn
-                ? 'bg-accent-800 text-white dark:bg-accent-700'
-                : 'border border-stone-200/90 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-800/95 dark:text-stone-100'
-          } ${isPending ? 'opacity-75' : ''}`}
-        >
-          {safeHtml && (
-            <div
-              className={`rich-content leading-relaxed break-words ${
-                isOwn && !isFailed
-                  ? '[&_a]:text-amber-100 [&_a]:decoration-white/90 [&_u]:decoration-white/90'
-                  : '[&_a]:text-accent-700 dark:[&_a]:text-accent-300'
-              }`}
-              dangerouslySetInnerHTML={{ __html: safeHtml }}
-            />
-          )}
-
-          {message.image && (
-            <button
-              type="button"
-              onClick={() => onPreviewImage(message.image!)}
-              className={`block overflow-hidden rounded-xl border border-black/10 bg-stone-100 dark:bg-stone-900 cursor-zoom-in ${
-                safeHtml ? 'mt-2' : ''
-              }`}
-            >
-              <img
-                src={resolveImageUrl(message.image.url)}
-                alt="Ảnh đính kèm"
-                width={message.image.width}
-                height={message.image.height}
-                loading="lazy"
-                className="max-h-72 w-auto max-w-full object-contain"
+        {isFailed ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-stone-900 shadow-xs dark:border-red-900/60 dark:bg-red-950/40 dark:text-stone-100">
+            {safeHtml && (
+              <div
+                className="rich-content leading-relaxed break-words [&_a]:text-accent-700 dark:[&_a]:text-accent-300"
+                dangerouslySetInnerHTML={{ __html: safeHtml }}
               />
-            </button>
-          )}
-        </div>
+            )}
+            {message.image && (
+              <button
+                type="button"
+                onClick={() => onPreviewImage(message.image!)}
+                className={`block overflow-hidden rounded-xl cursor-zoom-in ${
+                  safeHtml ? 'mt-2' : ''
+                }`}
+              >
+                <img
+                  src={resolveImageUrl(message.image.url)}
+                  alt="Ảnh đính kèm"
+                  width={message.image.width}
+                  height={message.image.height}
+                  loading="lazy"
+                  className="max-h-72 w-auto max-w-full object-contain"
+                />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div
+            className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
+              isPending ? 'opacity-75' : ''
+            }`}
+          >
+            {safeHtml && (
+              <div
+                className={`px-4 py-2.5 shadow-xs transition-colors ${
+                  message.image ? 'rounded-t-2xl rounded-b-sm' : 'rounded-2xl'
+                } ${
+                  isOwn
+                    ? 'bg-accent-800 text-white dark:bg-accent-700'
+                    : 'border border-stone-200/90 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-800/95 dark:text-stone-100'
+                }`}
+              >
+                <div
+                  className={`rich-content leading-relaxed break-words ${
+                    isOwn
+                      ? '[&_a]:text-amber-100 [&_a]:decoration-white/90 [&_u]:decoration-white/90'
+                      : '[&_a]:text-accent-700 dark:[&_a]:text-accent-300'
+                  }`}
+                  dangerouslySetInnerHTML={{ __html: safeHtml }}
+                />
+              </div>
+            )}
+
+            {message.image && (
+              <button
+                type="button"
+                onClick={() => onPreviewImage(message.image!)}
+                className={`block overflow-hidden shadow-xs cursor-zoom-in ${
+                  safeHtml ? 'rounded-b-2xl rounded-t-sm' : 'rounded-2xl'
+                }`}
+              >
+                <img
+                  src={resolveImageUrl(message.image.url)}
+                  alt="Ảnh đính kèm"
+                  width={message.image.width}
+                  height={message.image.height}
+                  loading="lazy"
+                  className="block max-h-72 w-auto max-w-full object-contain"
+                />
+              </button>
+            )}
+          </div>
+        )}
 
         {isOwn && !isFailed && (
           <div className="mt-1 flex items-center gap-1 px-1 text-[11px] text-stone-400 dark:text-stone-500">

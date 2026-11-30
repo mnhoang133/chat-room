@@ -78,7 +78,7 @@ export function ChatHeader({
   const cleanRoomName = (room?.name ?? 'Phòng chat').replace(/^#\s*/, '');
 
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-stone-200/80 bg-white/95 backdrop-blur-xs px-4 py-3 dark:border-stone-800 dark:bg-stone-900/95 transition-colors">
+    <header className="relative z-30 flex items-center justify-between gap-3 border-b border-stone-200/80 bg-white/95 backdrop-blur-xs px-4 py-3 dark:border-stone-800 dark:bg-stone-900/95 transition-colors">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"

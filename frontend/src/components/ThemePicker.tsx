@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Moon, Palette, Settings, Sun, Type } from 'lucide-react';
+import { Check, Moon, Palette, Sun, Type } from 'lucide-react';
 import {
   CHAT_BG_OPTIONS,
   CHAT_FONT_SIZE_OPTIONS,
@@ -55,21 +55,20 @@ export function ThemePicker({
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        title="Cài đặt giao diện (Màu sắc, Nền, Cỡ chữ, Chế độ sáng/tối)"
-        aria-label="Cài đặt giao diện"
+        title="Giao diện (Màu sắc, Nền, Cỡ chữ, Chế độ sáng/tối)"
+        aria-label="Giao diện"
         aria-expanded={isOpen}
         className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-2xs hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer transition"
       >
-        <Settings className="h-3.5 w-3.5 text-accent-700 dark:text-accent-400" />
         <span
-          className="h-2.5 w-2.5 rounded-full border border-black/15"
+          className="h-3 w-3 rounded-full border border-black/15"
           style={{ backgroundColor: currentTheme.swatchHex }}
         />
         <span className="hidden sm:inline">Giao diện</span>
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xl dark:border-stone-700 dark:bg-stone-900 z-50 space-y-4">
+        <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xl dark:border-stone-700 dark:bg-stone-900 z-50 space-y-4">
           {/* 1. Chế độ Sáng / Night Shift */}
           <div>
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
