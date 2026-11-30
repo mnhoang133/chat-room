@@ -20,7 +20,7 @@ const allowedOrigins = new Set(
 );
 const allowPrivateLan = (process.env.CORS_ALLOW_PRIVATE_LAN || 'true').toLowerCase() === 'true';
 const PRIVATE_LAN_ORIGIN_REGEX =
-  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|26\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 
 function isOriginAllowed(origin) {
   if (!origin) return true; // Cho phép Postman, curl, server-to-server

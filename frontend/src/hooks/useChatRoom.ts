@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { WS_URL } from '../config/env';
+import { getWsUrl } from '../config/env';
 import { getRoomMessages } from '../services/api';
 import type {
   ChatMessage,
@@ -204,7 +204,7 @@ export function useChatRoom({
       hasConnectedOnceRef.current ? 'reconnecting' : 'connecting',
     );
 
-    const ws = new WebSocket(WS_URL);
+    const ws = new WebSocket(getWsUrl());
     socketRef.current = ws;
 
     const handleOpen = () => {
