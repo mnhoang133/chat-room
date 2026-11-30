@@ -135,8 +135,8 @@ export function RoomDetailsPanel({
               Chọn chủ đề riêng cho phòng{' '}
               <span className="font-semibold text-stone-700 dark:text-stone-200">
                 #{cleanRoomName}
-              </span>{' '}
-              (gộp màu chủ đạo và màu nền).
+              </span>
+              .
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               {ROOM_THEME_PRESETS.map((preset) => {

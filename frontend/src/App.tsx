@@ -144,10 +144,6 @@ export function App() {
         roomsError={roomsError}
         initialName={displayName ?? ''}
         initialRoomId={activeRoomId}
-        isNightShift={isNightShift}
-        onToggleNightShift={toggleNightShift}
-        fontSize={fontSize}
-        onSelectFontSize={setFontSize}
         onRetryLoadRooms={() => void loadRooms()}
         onJoin={handleJoin}
       />

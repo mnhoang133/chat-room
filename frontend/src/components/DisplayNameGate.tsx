@@ -1,8 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Hash, MessageSquare, RefreshCw, Search } from 'lucide-react';
-import type { ChatFontSizeId } from '../hooks/useTheme';
 import type { Room } from '../types/chat';
-import { ThemePicker } from './ThemePicker';
 
 interface DisplayNameGateProps {
   rooms: Room[];
@@ -10,10 +8,6 @@ interface DisplayNameGateProps {
   roomsError: string | null;
   initialName?: string;
   initialRoomId?: string | null;
-  isNightShift: boolean;
-  onToggleNightShift: () => void;
-  fontSize?: ChatFontSizeId;
-  onSelectFontSize?: (size: ChatFontSizeId) => void;
   onRetryLoadRooms: () => void;
   onJoin: (displayName: string, roomId: string) => void;
 }
@@ -24,10 +18,6 @@ export function DisplayNameGate({
   roomsError,
   initialName = '',
   initialRoomId = null,
-  isNightShift,
-  onToggleNightShift,
-  fontSize,
-  onSelectFontSize,
   onRetryLoadRooms,
   onJoin,
 }: DisplayNameGateProps) {
@@ -69,15 +59,6 @@ export function DisplayNameGate({
 
   return (
     <div className="relative min-h-screen chat-canvas-bg flex items-center justify-center p-4 transition-colors">
-      <div className="absolute right-4 top-4 z-30 flex items-center gap-2">
-        <ThemePicker
-          isNightShift={isNightShift}
-          onToggleNightShift={onToggleNightShift}
-          fontSize={fontSize}
-          onSelectFontSize={onSelectFontSize}
-        />
-      </div>
-
       <div className="w-full max-w-md rounded-2xl border border-stone-200/90 bg-white p-7 shadow-xl shadow-stone-300/40 dark:border-stone-800 dark:bg-stone-900 dark:shadow-black/50 transition-colors">
         <div className="flex items-center gap-3.5 mb-6">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-800 text-white shadow-sm dark:bg-accent-700">
