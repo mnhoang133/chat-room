@@ -81,6 +81,22 @@ export async function getRooms(signal?: AbortSignal): Promise<Room[]> {
 }
 
 /**
+ * POST /api/rooms — Tạo phòng chat mới.
+ */
+export async function createRoom(name: string): Promise<Room> {
+  const res = await fetch(`${getApiBaseUrl()}/api/rooms`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) {
+    throw await parseError(res);
+  }
+  const data = (await res.json()) as { room: Room };
+  return data.room;
+}
+
+/**
  * GET /api/rooms/:roomId/messages — Lấy lịch sử tin nhắn hoặc đồng bộ bù (?after=lastId).
  */
 export async function getRoomMessages(

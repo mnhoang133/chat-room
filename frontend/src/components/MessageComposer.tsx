@@ -88,7 +88,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
     editorProps: {
       attributes: {
         class:
-          'rich-content min-h-[44px] max-h-36 overflow-y-auto px-3 py-2 text-sm text-stone-900 focus:outline-none',
+          'rich-content min-h-[44px] max-h-36 overflow-y-auto px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none',
       },
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -234,11 +234,11 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
     !isUploading && !isMessageEmpty(currentHtml, Boolean(attachment));
 
   return (
-    <div className="border-t border-stone-200 bg-white px-3 py-3 sm:px-5 sm:py-3.5">
+    <div className="border-t border-stone-200 bg-white px-3 py-3 sm:px-5 sm:py-3.5 dark:border-stone-800 dark:bg-stone-900 transition-colors">
       {composerError && (
         <div
           role="alert"
-          className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+          className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertCircle className="h-4 w-4 shrink-0" />
@@ -248,7 +248,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             type="button"
             aria-label="Đóng thông báo lỗi"
             onClick={() => setComposerError(null)}
-            className="rounded p-0.5 hover:bg-red-100 cursor-pointer"
+            className="rounded p-0.5 hover:bg-red-100 dark:hover:bg-red-900/50 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -256,10 +256,10 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
       )}
 
       {(isUploading || attachment) && (
-        <div className="mb-2.5 flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-2">
+        <div className="mb-2.5 flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-2 dark:border-stone-700 dark:bg-stone-800">
           {isUploading ? (
-            <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-stone-600">
-              <Loader2 className="h-4 w-4 animate-spin text-amber-800" />
+            <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-stone-600 dark:text-stone-300">
+              <Loader2 className="h-4 w-4 animate-spin text-accent-800 dark:text-accent-400" />
               Đang tải ảnh lên...
             </div>
           ) : (
@@ -268,13 +268,13 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
                 <img
                   src={resolveImageUrl(attachment.url)}
                   alt="Ảnh chuẩn bị gửi"
-                  className="h-14 w-14 rounded-lg border border-stone-200 object-cover"
+                  className="h-14 w-14 rounded-lg border border-stone-200 object-cover dark:border-stone-700"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-stone-700">
+                  <div className="text-xs font-medium text-stone-700 dark:text-stone-200">
                     Đã đính kèm 1 hình ảnh
                   </div>
-                  <div className="text-[11px] text-stone-400">
+                  <div className="text-[11px] text-stone-400 dark:text-stone-500">
                     Chọn ảnh khác nếu bạn muốn thay thế
                   </div>
                 </div>
@@ -282,7 +282,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
                   type="button"
                   aria-label="Gỡ ảnh đính kèm"
                   onClick={() => setAttachment(null)}
-                  className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-stone-700 cursor-pointer"
+                  className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-stone-700 dark:hover:bg-stone-700 dark:hover:text-stone-200 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -293,7 +293,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
       )}
 
       {isLinkOpen && (
-        <div className="mb-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+        <div className="mb-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5 dark:border-stone-700 dark:bg-stone-800">
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="url"
@@ -311,12 +311,12 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
                 }
               }}
               placeholder="https://example.com"
-              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-amber-700 focus:outline-none"
+              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-accent-700 focus:outline-none dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
             />
             <button
               type="button"
               onClick={applyLink}
-              className="rounded-lg bg-amber-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-900 cursor-pointer"
+              className="rounded-lg bg-accent-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-900 dark:bg-accent-700 dark:hover:bg-accent-600 cursor-pointer"
             >
               Áp dụng
             </button>
@@ -324,7 +324,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
               <button
                 type="button"
                 onClick={removeLink}
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-700 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
               >
                 <Unlink className="h-3.5 w-3.5" />
                 Gỡ
@@ -333,19 +333,21 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             <button
               type="button"
               onClick={() => setIsLinkOpen(false)}
-              className="rounded-lg px-2 py-1.5 text-xs text-stone-500 hover:bg-stone-200 cursor-pointer"
+              className="rounded-lg px-2 py-1.5 text-xs text-stone-500 hover:bg-stone-200 dark:text-stone-400 dark:hover:bg-stone-700 cursor-pointer"
             >
               Hủy
             </button>
           </div>
           {linkError && (
-            <p className="mt-1.5 text-xs text-red-600">{linkError}</p>
+            <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+              {linkError}
+            </p>
           )}
         </div>
       )}
 
-      <div className="rounded-2xl border border-stone-300 bg-white focus-within:border-amber-700 focus-within:ring-2 focus-within:ring-amber-700/15 transition">
-        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-2.5 py-1.5">
+      <div className="rounded-2xl border border-stone-300 bg-white focus-within:border-accent-700 focus-within:ring-2 focus-within:ring-accent-700/15 dark:border-stone-700 dark:bg-stone-800 dark:focus-within:border-accent-600 transition">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-2.5 py-1.5 dark:border-stone-700/80">
           <div className="flex flex-wrap items-center gap-1">
             <ToolbarButton
               label="In đậm"
@@ -387,7 +389,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
               <Link2 className="h-4 w-4" />
             </ToolbarButton>
 
-            <div className="mx-1 h-4 w-px bg-stone-200" />
+            <div className="mx-1 h-4 w-px bg-stone-200 dark:bg-stone-700" />
 
             <ToolbarButton
               label="Đính kèm ảnh"
@@ -408,7 +410,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             />
           </div>
 
-          <span className="hidden sm:inline text-[11px] text-stone-400">
+          <span className="hidden sm:inline text-[11px] text-stone-400 dark:text-stone-500">
             Enter để gửi · Shift+Enter xuống dòng
           </span>
         </div>
@@ -423,7 +425,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             onClick={handleSend}
             disabled={!canSend}
             aria-label="Gửi tin nhắn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-800 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-amber-900 disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent-800 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-accent-900 dark:bg-accent-700 dark:hover:bg-accent-600 disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 cursor-pointer"
           >
             {isUploading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -464,8 +466,8 @@ function ToolbarButton({
       onClick={onClick}
       className={`rounded-lg p-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         active
-          ? 'bg-amber-100 text-amber-900'
-          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+          ? 'bg-accent-100 text-accent-900 dark:bg-accent-900/50 dark:text-accent-200'
+          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-700 dark:hover:text-stone-100'
       }`}
     >
       {children}

@@ -5,11 +5,13 @@ import { MessageComposer } from './components/MessageComposer';
 import { MessageList } from './components/MessageList';
 import { RoomSidebar } from './components/RoomSidebar';
 import { useChatRoom } from './hooks/useChatRoom';
-import { getRooms } from './services/api';
+import { useTheme } from './hooks/useTheme';
+import { createRoom, getRooms } from './services/api';
 import type { Room } from './types/chat';
 
 const SESSION_NAME_KEY = 'chat_display_name';
 const SESSION_ROOM_KEY = 'chat_active_room';
+const SIDEBAR_OPEN_KEY = 'chat_sidebar_open';
 
 export function App() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -23,6 +25,29 @@ export function App() {
     return sessionStorage.getItem(SESSION_ROOM_KEY);
   });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_OPEN_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  const { isNightShift, toggleNightShift, themeColor, setThemeColor } =
+    useTheme();
+
+  const toggleDesktopSidebar = useCallback(() => {
+    setIsDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_OPEN_KEY, String(next));
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn storage
+      }
+      return next;
+    });
+  }, []);
 
   const loadRooms = useCallback(async () => {
     setIsLoadingRooms(true);
@@ -69,6 +94,14 @@ export function App() {
     setActiveRoomId(roomId);
   };
 
+  const handleCreateRoom = async (name: string) => {
+    const created = await createRoom(name);
+    setRooms((prev) =>
+      prev.some((r) => r.id === created.id) ? prev : [...prev, created],
+    );
+    handleSelectRoom(created.id);
+  };
+
   const handleChangeName = () => {
     sessionStorage.removeItem(SESSION_NAME_KEY);
     setDisplayName(null);
@@ -82,6 +115,10 @@ export function App() {
         roomsError={roomsError}
         initialName={displayName ?? ''}
         initialRoomId={activeRoomId}
+        isNightShift={isNightShift}
+        onToggleNightShift={toggleNightShift}
+        themeColor={themeColor}
+        onSelectThemeColor={setThemeColor}
         onRetryLoadRooms={() => void loadRooms()}
         onJoin={handleJoin}
       />
@@ -91,14 +128,17 @@ export function App() {
   const activeRoom = rooms.find((r) => r.id === activeRoomId);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-stone-100">
+    <div className="flex h-screen w-screen overflow-hidden bg-stone-100 dark:bg-stone-950 transition-colors">
       <RoomSidebar
         rooms={rooms}
         activeRoomId={activeRoomId}
         displayName={displayName}
+        isOpenDesktop={isDesktopSidebarOpen}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onSelectRoom={handleSelectRoom}
+        onCreateRoom={handleCreateRoom}
+        onRefreshRooms={() => void loadRooms()}
         onChangeName={handleChangeName}
       />
 
@@ -106,6 +146,12 @@ export function App() {
         <ChatHeader
           room={activeRoom}
           connectionStatus={connectionStatus}
+          isDesktopSidebarOpen={isDesktopSidebarOpen}
+          onToggleDesktopSidebar={toggleDesktopSidebar}
+          isNightShift={isNightShift}
+          onToggleNightShift={toggleNightShift}
+          themeColor={themeColor}
+          onSelectThemeColor={setThemeColor}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           onReconnectNow={reconnectNow}
         />

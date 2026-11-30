@@ -30,10 +30,25 @@ function formatMessageRow(row) {
   };
 }
 
+// Chuyển tên phòng thành slug id an toàn (hỗ trợ tiếng Việt có dấu)
+function slugifyRoomId(rawName) {
+  const withoutDiacritics = rawName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+  const slug = withoutDiacritics
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return slug || `room-${Date.now().toString(36)}`;
+}
+
 // GET /api/rooms
 router.get('/', async (req, res) => {
   try {
-    const result = await pool.query('SELECT id, name FROM rooms ORDER BY id ASC');
+    const result = await pool.query('SELECT id, name FROM rooms ORDER BY created_at ASC, id ASC');
     return res.status(200).json({
       rooms: result.rows.map((r) => ({
         id: r.id,
@@ -46,6 +61,65 @@ router.get('/', async (req, res) => {
       error: {
         code: 'INTERNAL_ERROR',
         message: 'Không thể tải danh sách phòng chat.',
+      },
+    });
+  }
+});
+
+// POST /api/rooms
+router.post('/', async (req, res) => {
+  const rawInput = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const cleanName = rawInput.replace(/^#+\s*/, '').trim();
+
+  if (!cleanName) {
+    return res.status(400).json({
+      error: {
+        code: 'INVALID_ROOM_NAME',
+        message: 'Vui lòng nhập tên phòng chat.',
+      },
+    });
+  }
+
+  if (cleanName.length > 60) {
+    return res.status(400).json({
+      error: {
+        code: 'ROOM_NAME_TOO_LONG',
+        message: 'Tên phòng tối đa 60 ký tự.',
+      },
+    });
+  }
+
+  const roomId = slugifyRoomId(cleanName);
+  const formattedName = `# ${cleanName}`;
+
+  try {
+    const existing = await pool.query('SELECT id FROM rooms WHERE id = $1', [roomId]);
+    if (existing.rowCount > 0) {
+      return res.status(409).json({
+        error: {
+          code: 'ROOM_ALREADY_EXISTS',
+          message: 'Phòng chat này đã tồn tại.',
+        },
+      });
+    }
+
+    const inserted = await pool.query(
+      'INSERT INTO rooms (id, name) VALUES ($1, $2) RETURNING id, name',
+      [roomId, formattedName]
+    );
+
+    return res.status(201).json({
+      room: {
+        id: inserted.rows[0].id,
+        name: inserted.rows[0].name,
+      },
+    });
+  } catch (err) {
+    console.error('[POST /api/rooms] Error:', err);
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Không thể tạo phòng chat mới.',
       },
     });
   }
