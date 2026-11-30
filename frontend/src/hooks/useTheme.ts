@@ -3,6 +3,13 @@ import { useCallback, useEffect, useState } from 'react';
 export type ThemeColor = 'amber' | 'blue' | 'emerald' | 'violet' | 'rose';
 export type ChatBgId = 'default' | 'cream' | 'sage' | 'sky' | 'rose' | 'slate';
 export type ChatFontSizeId = 'sm' | 'md' | 'lg' | 'xl';
+export type RoomThemePresetId =
+  | 'coffee'
+  | 'ocean'
+  | 'forest'
+  | 'lavender'
+  | 'sakura'
+  | 'minimal';
 
 export interface ThemeOption {
   id: ThemeColor;
@@ -21,6 +28,16 @@ export interface ChatFontSizeOption {
   id: ChatFontSizeId;
   label: string;
   px: string;
+}
+
+export interface RoomThemePreset {
+  id: RoomThemePresetId;
+  label: string;
+  themeColor: ThemeColor;
+  chatBg: ChatBgId;
+  accentHex: string;
+  lightBgHex: string;
+  darkBgHex: string;
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
@@ -47,16 +64,102 @@ export const CHAT_FONT_SIZE_OPTIONS: ChatFontSizeOption[] = [
   { id: 'xl', label: 'Rất lớn', px: '18px' },
 ];
 
+export const ROOM_THEME_PRESETS: RoomThemePreset[] = [
+  {
+    id: 'coffee',
+    label: 'Cà phê ấm',
+    themeColor: 'amber',
+    chatBg: 'cream',
+    accentHex: '#92400e',
+    lightBgHex: '#f7f1e6',
+    darkBgHex: '#17130e',
+  },
+  {
+    id: 'ocean',
+    label: 'Đại dương',
+    themeColor: 'blue',
+    chatBg: 'sky',
+    accentHex: '#1e40af',
+    lightBgHex: '#edf3f8',
+    darkBgHex: '#0b141c',
+  },
+  {
+    id: 'forest',
+    label: 'Rừng trúc',
+    themeColor: 'emerald',
+    chatBg: 'sage',
+    accentHex: '#065f46',
+    lightBgHex: '#ecf3ee',
+    darkBgHex: '#0c1711',
+  },
+  {
+    id: 'lavender',
+    label: 'Oải hương',
+    themeColor: 'violet',
+    chatBg: 'slate',
+    accentHex: '#5b21b6',
+    lightBgHex: '#eef2f6',
+    darkBgHex: '#0f141a',
+  },
+  {
+    id: 'sakura',
+    label: 'Hoa anh đào',
+    themeColor: 'rose',
+    chatBg: 'rose',
+    accentHex: '#9f1239',
+    lightBgHex: '#faf0f2',
+    darkBgHex: '#190d11',
+  },
+  {
+    id: 'minimal',
+    label: 'Tối giản',
+    themeColor: 'amber',
+    chatBg: 'default',
+    accentHex: '#92400e',
+    lightBgHex: '#f5f5f4',
+    darkBgHex: '#0c0a09',
+  },
+];
+
+interface RoomThemeOverride {
+  themeColor: ThemeColor;
+  chatBg: ChatBgId;
+}
+
 const NIGHT_SHIFT_STORAGE_KEY = 'chat_night_shift';
 const THEME_COLOR_STORAGE_KEY = 'chat_theme_color';
 const CHAT_BG_STORAGE_KEY = 'chat_bg_color';
 const CHAT_FONT_SIZE_STORAGE_KEY = 'chat_font_size';
+const ROOM_THEMES_STORAGE_KEY = 'chat_room_themes';
 
 const VALID_THEME_IDS = new Set<ThemeColor>(THEME_OPTIONS.map((t) => t.id));
 const VALID_BG_IDS = new Set<ChatBgId>(CHAT_BG_OPTIONS.map((b) => b.id));
 const VALID_FONT_IDS = new Set<ChatFontSizeId>(CHAT_FONT_SIZE_OPTIONS.map((f) => f.id));
 
-export function useTheme() {
+function readRoomThemes(): Record<string, RoomThemeOverride> {
+  try {
+    const raw = localStorage.getItem(ROOM_THEMES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, Partial<RoomThemeOverride>>;
+    const clean: Record<string, RoomThemeOverride> = {};
+    for (const [roomId, val] of Object.entries(parsed)) {
+      if (
+        val &&
+        val.themeColor &&
+        VALID_THEME_IDS.has(val.themeColor) &&
+        val.chatBg &&
+        VALID_BG_IDS.has(val.chatBg)
+      ) {
+        clean[roomId] = { themeColor: val.themeColor, chatBg: val.chatBg };
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function useTheme(activeRoomId: string | null = null) {
   const [isNightShift, setIsNightShift] = useState<boolean>(() => {
     try {
       return localStorage.getItem(NIGHT_SHIFT_STORAGE_KEY) === 'true';
@@ -65,7 +168,7 @@ export function useTheme() {
     }
   });
 
-  const [themeColor, setThemeColorState] = useState<ThemeColor>(() => {
+  const [defaultThemeColor, setDefaultThemeColor] = useState<ThemeColor>(() => {
     try {
       const saved = localStorage.getItem(THEME_COLOR_STORAGE_KEY) as ThemeColor | null;
       return saved && VALID_THEME_IDS.has(saved) ? saved : 'amber';
@@ -74,7 +177,7 @@ export function useTheme() {
     }
   });
 
-  const [chatBg, setChatBgState] = useState<ChatBgId>(() => {
+  const [defaultChatBg, setDefaultChatBg] = useState<ChatBgId>(() => {
     try {
       const saved = localStorage.getItem(CHAT_BG_STORAGE_KEY) as ChatBgId | null;
       return saved && VALID_BG_IDS.has(saved) ? saved : 'cream';
@@ -82,6 +185,10 @@ export function useTheme() {
       return 'cream';
     }
   });
+
+  const [roomThemes, setRoomThemes] = useState<Record<string, RoomThemeOverride>>(
+    () => readRoomThemes(),
+  );
 
   const [fontSize, setFontSizeState] = useState<ChatFontSizeId>(() => {
     try {
@@ -91,6 +198,10 @@ export function useTheme() {
       return 'md';
     }
   });
+
+  const activeOverride = activeRoomId ? roomThemes[activeRoomId] : undefined;
+  const themeColor = activeOverride?.themeColor ?? defaultThemeColor;
+  const chatBg = activeOverride?.chatBg ?? defaultChatBg;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -108,11 +219,6 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', themeColor);
-    try {
-      localStorage.setItem(THEME_COLOR_STORAGE_KEY, themeColor);
-    } catch {
-      // ignore
-    }
   }, [themeColor]);
 
   useEffect(() => {
@@ -121,11 +227,6 @@ export function useTheme() {
     root.setAttribute('data-chat-bg', chatBg);
     root.style.setProperty('--chat-bg-light', opt.lightHex);
     root.style.setProperty('--chat-bg-dark', opt.darkHex);
-    try {
-      localStorage.setItem(CHAT_BG_STORAGE_KEY, chatBg);
-    } catch {
-      // ignore
-    }
   }, [chatBg]);
 
   useEffect(() => {
@@ -139,17 +240,87 @@ export function useTheme() {
     }
   }, [fontSize]);
 
+  const persistRoomThemes = useCallback(
+    (next: Record<string, RoomThemeOverride>) => {
+      try {
+        localStorage.setItem(ROOM_THEMES_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    },
+    [],
+  );
+
   const toggleNightShift = useCallback(() => {
     setIsNightShift((prev) => !prev);
   }, []);
 
-  const setThemeColor = useCallback((color: ThemeColor) => {
-    setThemeColorState(color);
-  }, []);
+  const setThemeColor = useCallback(
+    (color: ThemeColor) => {
+      if (activeRoomId) {
+        setRoomThemes((prev) => {
+          const curBg = prev[activeRoomId]?.chatBg ?? defaultChatBg;
+          const next = {
+            ...prev,
+            [activeRoomId]: { themeColor: color, chatBg: curBg },
+          };
+          persistRoomThemes(next);
+          return next;
+        });
+      } else {
+        setDefaultThemeColor(color);
+        try {
+          localStorage.setItem(THEME_COLOR_STORAGE_KEY, color);
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [activeRoomId, defaultChatBg, persistRoomThemes],
+  );
 
-  const setChatBg = useCallback((bg: ChatBgId) => {
-    setChatBgState(bg);
-  }, []);
+  const setChatBg = useCallback(
+    (bg: ChatBgId) => {
+      if (activeRoomId) {
+        setRoomThemes((prev) => {
+          const curTheme = prev[activeRoomId]?.themeColor ?? defaultThemeColor;
+          const next = {
+            ...prev,
+            [activeRoomId]: { themeColor: curTheme, chatBg: bg },
+          };
+          persistRoomThemes(next);
+          return next;
+        });
+      } else {
+        setDefaultChatBg(bg);
+        try {
+          localStorage.setItem(CHAT_BG_STORAGE_KEY, bg);
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [activeRoomId, defaultThemeColor, persistRoomThemes],
+  );
+
+  const applyRoomThemePreset = useCallback(
+    (roomId: string, presetId: RoomThemePresetId) => {
+      const preset = ROOM_THEME_PRESETS.find((p) => p.id === presetId);
+      if (!preset) return;
+      setRoomThemes((prev) => {
+        const next = {
+          ...prev,
+          [roomId]: {
+            themeColor: preset.themeColor,
+            chatBg: preset.chatBg,
+          },
+        };
+        persistRoomThemes(next);
+        return next;
+      });
+    },
+    [persistRoomThemes],
+  );
 
   const setFontSize = useCallback((size: ChatFontSizeId) => {
     setFontSizeState(size);
@@ -162,6 +333,7 @@ export function useTheme() {
     setThemeColor,
     chatBg,
     setChatBg,
+    applyRoomThemePreset,
     fontSize,
     setFontSize,
   };

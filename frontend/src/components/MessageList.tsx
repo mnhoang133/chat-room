@@ -5,6 +5,7 @@ import type { ChatMessage, MessageImage } from '../types/chat';
 import { MessageBubble } from './MessageBubble';
 
 interface MessageListProps {
+  roomId: string;
   messages: ChatMessage[];
   currentDisplayName: string;
   isLoadingHistory: boolean;
@@ -15,6 +16,7 @@ interface MessageListProps {
 }
 
 export function MessageList({
+  roomId,
   messages,
   currentDisplayName,
   isLoadingHistory,
@@ -26,12 +28,30 @@ export function MessageList({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
+  const hasInitialScrolledRef = useRef(false);
+  const pinToBottomUntilRef = useRef(0);
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
   const [previewImage, setPreviewImage] = useState<MessageImage | null>(null);
+
+  const jumpToBottomImmediate = () => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    isNearBottomRef.current = true;
+    setShowScrollBottomBtn(false);
+  };
+
+  const handleUserScrollIntent = () => {
+    // Người dùng chủ động cuộn/kéo -> hủy chế độ tự ghim đáy lúc mới vào phòng
+    pinToBottomUntilRef.current = 0;
+  };
 
   const handleScroll = () => {
     const el = containerRef.current;
     if (!el) return;
+    if (Date.now() < pinToBottomUntilRef.current) {
+      return;
+    }
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const near = distanceToBottom < 140;
     isNearBottomRef.current = near;
@@ -44,14 +64,46 @@ export function MessageList({
     setShowScrollBottomBtn(false);
   };
 
+  // Reset trạng thái cuộn mỗi khi vào hoặc đổi sang phòng chat mới
   useEffect(() => {
-    if (isNearBottomRef.current) {
+    isNearBottomRef.current = true;
+    hasInitialScrolledRef.current = false;
+    pinToBottomUntilRef.current = 0;
+    setShowScrollBottomBtn(false);
+  }, [roomId]);
+
+  // Khi lịch sử của đúng phòng hiện tại đã tải xong và có tin nhắn, cuộn thẳng xuống cuối cùng
+  useEffect(() => {
+    if (
+      !isLoadingHistory &&
+      messages.length > 0 &&
+      messages[0]?.roomId === roomId &&
+      !hasInitialScrolledRef.current
+    ) {
+      hasInitialScrolledRef.current = true;
+      pinToBottomUntilRef.current = Date.now() + 1500;
+      jumpToBottomImmediate();
+
+      requestAnimationFrame(() => {
+        jumpToBottomImmediate();
+        setTimeout(() => {
+          if (Date.now() <= pinToBottomUntilRef.current) {
+            jumpToBottomImmediate();
+          }
+        }, 120);
+      });
+    }
+  }, [roomId, isLoadingHistory, messages]);
+
+  useEffect(() => {
+    if (isNearBottomRef.current && hasInitialScrolledRef.current) {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages]);
 
   useEffect(() => {
     if (scrollToBottomTrigger > 0) {
+      pinToBottomUntilRef.current = Date.now() + 800;
       isNearBottomRef.current = true;
       setShowScrollBottomBtn(false);
       requestAnimationFrame(() => {
@@ -66,6 +118,16 @@ export function MessageList({
         <div
           ref={containerRef}
           onScroll={handleScroll}
+          onWheel={handleUserScrollIntent}
+          onTouchStart={handleUserScrollIntent}
+          onLoadCapture={() => {
+            if (
+              Date.now() < pinToBottomUntilRef.current ||
+              isNearBottomRef.current
+            ) {
+              jumpToBottomImmediate();
+            }
+          }}
           className="flex-1 overflow-y-auto no-scrollbar px-4 py-4 sm:px-6 space-y-3.5 chat-canvas-bg transition-colors"
         >
           {isLoadingHistory && messages.length === 0 && (

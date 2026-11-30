@@ -3,9 +3,11 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   RefreshCw,
 } from 'lucide-react';
-import type { ChatBgId, ChatFontSizeId, ThemeColor } from '../hooks/useTheme';
+import type { ChatFontSizeId } from '../hooks/useTheme';
 import type { ConnectionStatus, Room } from '../types/chat';
 import { ThemePicker } from './ThemePicker';
 
@@ -14,12 +16,10 @@ interface ChatHeaderProps {
   connectionStatus: ConnectionStatus;
   isDesktopSidebarOpen: boolean;
   onToggleDesktopSidebar: () => void;
+  isRightPanelOpen: boolean;
+  onToggleRightPanel: () => void;
   isNightShift: boolean;
   onToggleNightShift: () => void;
-  themeColor: ThemeColor;
-  onSelectThemeColor: (color: ThemeColor) => void;
-  chatBg?: ChatBgId;
-  onSelectChatBg?: (bg: ChatBgId) => void;
   fontSize?: ChatFontSizeId;
   onSelectFontSize?: (size: ChatFontSizeId) => void;
   onOpenMobileMenu: () => void;
@@ -61,12 +61,10 @@ export function ChatHeader({
   connectionStatus,
   isDesktopSidebarOpen,
   onToggleDesktopSidebar,
+  isRightPanelOpen,
+  onToggleRightPanel,
   isNightShift,
   onToggleNightShift,
-  themeColor,
-  onSelectThemeColor,
-  chatBg,
-  onSelectChatBg,
   fontSize,
   onSelectFontSize,
   onOpenMobileMenu,
@@ -133,13 +131,27 @@ export function ChatHeader({
         <ThemePicker
           isNightShift={isNightShift}
           onToggleNightShift={onToggleNightShift}
-          themeColor={themeColor}
-          onSelectTheme={onSelectThemeColor}
-          chatBg={chatBg}
-          onSelectChatBg={onSelectChatBg}
           fontSize={fontSize}
           onSelectFontSize={onSelectFontSize}
         />
+
+        <button
+          type="button"
+          onClick={onToggleRightPanel}
+          title={isRightPanelOpen ? 'Ẩn chi tiết phòng' : 'Xem chi tiết phòng'}
+          aria-label={isRightPanelOpen ? 'Ẩn chi tiết phòng' : 'Xem chi tiết phòng'}
+          className={`rounded-lg p-1.5 transition cursor-pointer ${
+            isRightPanelOpen
+              ? 'bg-accent-100 text-accent-800 dark:bg-accent-950 dark:text-accent-300'
+              : 'text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
+          }`}
+        >
+          {isRightPanelOpen ? (
+            <PanelRightClose className="h-5 w-5" />
+          ) : (
+            <PanelRightOpen className="h-5 w-5" />
+          )}
+        </button>
       </div>
     </header>
   );

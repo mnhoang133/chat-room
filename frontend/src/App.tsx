@@ -3,6 +3,7 @@ import { ChatHeader } from './components/ChatHeader';
 import { DisplayNameGate } from './components/DisplayNameGate';
 import { MessageComposer } from './components/MessageComposer';
 import { MessageList } from './components/MessageList';
+import { RoomDetailsPanel } from './components/RoomDetailsPanel';
 import { RoomSidebar } from './components/RoomSidebar';
 import { useChatRoom } from './hooks/useChatRoom';
 import { useTheme } from './hooks/useTheme';
@@ -12,6 +13,7 @@ import type { Room } from './types/chat';
 const SESSION_NAME_KEY = 'chat_display_name';
 const SESSION_ROOM_KEY = 'chat_active_room';
 const SIDEBAR_OPEN_KEY = 'chat_sidebar_open';
+const RIGHT_PANEL_OPEN_KEY = 'chat_right_panel_open';
 
 export function App() {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -34,23 +36,41 @@ export function App() {
       return true;
     }
   });
+  const [isRightPanelOpen, setIsRightPanelOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(RIGHT_PANEL_OPEN_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const {
     isNightShift,
     toggleNightShift,
     themeColor,
-    setThemeColor,
     chatBg,
-    setChatBg,
+    applyRoomThemePreset,
     fontSize,
     setFontSize,
-  } = useTheme();
+  } = useTheme(displayName ? activeRoomId : null);
 
   const toggleDesktopSidebar = useCallback(() => {
     setIsDesktopSidebarOpen((prev) => {
       const next = !prev;
       try {
         localStorage.setItem(SIDEBAR_OPEN_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleRightPanel = useCallback(() => {
+    setIsRightPanelOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(RIGHT_PANEL_OPEN_KEY, String(next));
       } catch {
         // ignore
       }
@@ -126,10 +146,6 @@ export function App() {
         initialRoomId={activeRoomId}
         isNightShift={isNightShift}
         onToggleNightShift={toggleNightShift}
-        themeColor={themeColor}
-        onSelectThemeColor={setThemeColor}
-        chatBg={chatBg}
-        onSelectChatBg={setChatBg}
         fontSize={fontSize}
         onSelectFontSize={setFontSize}
         onRetryLoadRooms={() => void loadRooms()}
@@ -161,12 +177,10 @@ export function App() {
           connectionStatus={connectionStatus}
           isDesktopSidebarOpen={isDesktopSidebarOpen}
           onToggleDesktopSidebar={toggleDesktopSidebar}
+          isRightPanelOpen={isRightPanelOpen}
+          onToggleRightPanel={toggleRightPanel}
           isNightShift={isNightShift}
           onToggleNightShift={toggleNightShift}
-          themeColor={themeColor}
-          onSelectThemeColor={setThemeColor}
-          chatBg={chatBg}
-          onSelectChatBg={setChatBg}
           fontSize={fontSize}
           onSelectFontSize={setFontSize}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
@@ -174,6 +188,7 @@ export function App() {
         />
 
         <MessageList
+          roomId={activeRoomId}
           messages={messages}
           currentDisplayName={displayName}
           isLoadingHistory={isLoadingHistory}
@@ -191,6 +206,19 @@ export function App() {
           }}
         />
       </main>
+
+      <RoomDetailsPanel
+        room={activeRoom}
+        messages={messages}
+        isOpen={isRightPanelOpen}
+        isNightShift={isNightShift}
+        themeColor={themeColor}
+        chatBg={chatBg}
+        onClose={() => setIsRightPanelOpen(false)}
+        onSelectRoomThemePreset={(presetId) =>
+          applyRoomThemePreset(activeRoomId, presetId)
+        }
+      />
     </div>
   );
 }

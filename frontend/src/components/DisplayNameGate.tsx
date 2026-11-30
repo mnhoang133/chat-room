@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Hash, MessageSquare, RefreshCw, Search } from 'lucide-react';
-import type { ChatBgId, ChatFontSizeId, ThemeColor } from '../hooks/useTheme';
+import type { ChatFontSizeId } from '../hooks/useTheme';
 import type { Room } from '../types/chat';
 import { ThemePicker } from './ThemePicker';
 
@@ -12,10 +12,6 @@ interface DisplayNameGateProps {
   initialRoomId?: string | null;
   isNightShift: boolean;
   onToggleNightShift: () => void;
-  themeColor: ThemeColor;
-  onSelectThemeColor: (color: ThemeColor) => void;
-  chatBg?: ChatBgId;
-  onSelectChatBg?: (bg: ChatBgId) => void;
   fontSize?: ChatFontSizeId;
   onSelectFontSize?: (size: ChatFontSizeId) => void;
   onRetryLoadRooms: () => void;
@@ -30,10 +26,6 @@ export function DisplayNameGate({
   initialRoomId = null,
   isNightShift,
   onToggleNightShift,
-  themeColor,
-  onSelectThemeColor,
-  chatBg,
-  onSelectChatBg,
   fontSize,
   onSelectFontSize,
   onRetryLoadRooms,
@@ -81,10 +73,6 @@ export function DisplayNameGate({
         <ThemePicker
           isNightShift={isNightShift}
           onToggleNightShift={onToggleNightShift}
-          themeColor={themeColor}
-          onSelectTheme={onSelectThemeColor}
-          chatBg={chatBg}
-          onSelectChatBg={onSelectChatBg}
           fontSize={fontSize}
           onSelectFontSize={onSelectFontSize}
         />
