@@ -1,0 +1,474 @@
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import Link from '@tiptap/extension-link';
+import Placeholder from '@tiptap/extension-placeholder';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import {
+  AlertCircle,
+  Bold,
+  ImagePlus,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Loader2,
+  Send,
+  Unlink,
+  X,
+} from 'lucide-react';
+import { resolveImageUrl } from '../config/env';
+import { ApiError, uploadImage } from '../services/api';
+import type { ImageAttachment, MessageImage } from '../types/chat';
+import {
+  isByteSizeExceeded,
+  isMessageEmpty,
+  normalizeOutgoingHtml,
+} from '../utils/sanitize';
+
+interface MessageComposerProps {
+  roomId: string;
+  onSend: (html: string, image: MessageImage | null) => void;
+}
+
+interface RoomDraft {
+  html: string;
+  attachment: ImageAttachment | null;
+}
+
+function isValidLinkInput(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return ['http:', 'https:', 'mailto:'].includes(parsed.protocol);
+  } catch {
+    return false;
+  }
+}
+
+export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
+  const [attachment, setAttachment] = useState<ImageAttachment | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [composerError, setComposerError] = useState<string | null>(null);
+  const [isLinkOpen, setIsLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [, setEditorTick] = useState(0);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const draftsRef = useRef<Map<string, RoomDraft>>(new Map());
+  const prevRoomIdRef = useRef<string>(roomId);
+  const attachmentRef = useRef<ImageAttachment | null>(attachment);
+  attachmentRef.current = attachment;
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: false,
+        blockquote: false,
+        codeBlock: false,
+        code: false,
+        strike: false,
+        horizontalRule: false,
+        link: false,
+      }),
+      Link.configure({
+        openOnClick: false,
+        autolink: true,
+        protocols: ['http', 'https', 'mailto'],
+        HTMLAttributes: {
+          rel: 'noopener noreferrer',
+          target: '_blank',
+        },
+      }),
+      Placeholder.configure({
+        placeholder: 'Soạn tin nhắn...',
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        class:
+          'rich-content min-h-[44px] max-h-36 overflow-y-auto px-3 py-2 text-sm text-stone-900 focus:outline-none',
+      },
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          handleSendRef.current();
+          return true;
+        }
+        if (
+          event.key === 'Enter' &&
+          !event.shiftKey &&
+          !editor?.isActive('bulletList') &&
+          !editor?.isActive('orderedList')
+        ) {
+          event.preventDefault();
+          handleSendRef.current();
+          return true;
+        }
+        return false;
+      },
+    },
+    onUpdate: () => {
+      setComposerError(null);
+      setEditorTick((t) => t + 1);
+    },
+    onSelectionUpdate: () => {
+      setEditorTick((t) => t + 1);
+    },
+  });
+
+  // Lưu và khôi phục bản nháp khi đổi phòng
+  useEffect(() => {
+    if (!editor) return;
+    const prevId = prevRoomIdRef.current;
+    if (prevId !== roomId) {
+      draftsRef.current.set(prevId, {
+        html: editor.getHTML(),
+        attachment: attachmentRef.current,
+      });
+
+      const nextDraft = draftsRef.current.get(roomId);
+      editor.commands.setContent(nextDraft?.html ?? '', { emitUpdate: false });
+      setAttachment(nextDraft?.attachment ?? null);
+      setComposerError(null);
+      setIsLinkOpen(false);
+      prevRoomIdRef.current = roomId;
+    }
+  }, [editor, roomId]);
+
+  const handleSend = useCallback(() => {
+    if (!editor || isUploading) return;
+
+    const rawHtml = editor.getHTML();
+    const currentAttachment = attachmentRef.current;
+
+    if (isMessageEmpty(rawHtml, Boolean(currentAttachment))) {
+      setComposerError('Vui lòng nhập nội dung hoặc đính kèm một hình ảnh.');
+      return;
+    }
+
+    const normalized = normalizeOutgoingHtml(rawHtml);
+    if (isByteSizeExceeded(normalized)) {
+      setComposerError('Nội dung tin nhắn quá dài. Vui lòng rút gọn lại.');
+      return;
+    }
+
+    const imagePayload: MessageImage | null = currentAttachment
+      ? {
+          id: currentAttachment.id,
+          url: currentAttachment.url,
+          mimeType: currentAttachment.mimeType,
+          width: currentAttachment.width,
+          height: currentAttachment.height,
+        }
+      : null;
+
+    onSend(normalized, imagePayload);
+    editor.commands.clearContent(true);
+    setAttachment(null);
+    setComposerError(null);
+    setIsLinkOpen(false);
+    draftsRef.current.delete(roomId);
+  }, [editor, isUploading, onSend, roomId]);
+
+  const handleSendRef = useRef(handleSend);
+  handleSendRef.current = handleSend;
+
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input để có thể chọn lại cùng một file nếu cần thử lại
+    e.target.value = '';
+    if (!file) return;
+
+    setComposerError(null);
+    setIsUploading(true);
+
+    try {
+      const uploaded = await uploadImage(file);
+      setAttachment(uploaded);
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.message
+          : 'Không thể tải ảnh lên. Nội dung đang soạn vẫn được giữ nguyên.';
+      setComposerError(message);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const openLinkPopover = () => {
+    if (!editor) return;
+    const currentHref = (editor.getAttributes('link').href as string) ?? '';
+    setLinkUrl(currentHref || 'https://');
+    setLinkError(null);
+    setIsLinkOpen((open) => !open);
+  };
+
+  const applyLink = () => {
+    if (!editor) return;
+    if (!isValidLinkInput(linkUrl)) {
+      setLinkError('Liên kết phải bắt đầu bằng http://, https:// hoặc mailto:');
+      return;
+    }
+    editor
+      .chain()
+      .focus()
+      .extendMarkRange('link')
+      .setLink({ href: linkUrl.trim() })
+      .run();
+    setIsLinkOpen(false);
+    setLinkError(null);
+  };
+
+  const removeLink = () => {
+    if (!editor) return;
+    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    setIsLinkOpen(false);
+    setLinkError(null);
+  };
+
+  const currentHtml = editor?.getHTML() ?? '';
+  const canSend =
+    !isUploading && !isMessageEmpty(currentHtml, Boolean(attachment));
+
+  return (
+    <div className="border-t border-stone-200 bg-white px-3 py-3 sm:px-5 sm:py-3.5">
+      {composerError && (
+        <div
+          role="alert"
+          className="mb-2.5 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {composerError}
+          </span>
+          <button
+            type="button"
+            aria-label="Đóng thông báo lỗi"
+            onClick={() => setComposerError(null)}
+            className="rounded p-0.5 hover:bg-red-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {(isUploading || attachment) && (
+        <div className="mb-2.5 flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 p-2">
+          {isUploading ? (
+            <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-stone-600">
+              <Loader2 className="h-4 w-4 animate-spin text-amber-800" />
+              Đang tải ảnh lên...
+            </div>
+          ) : (
+            attachment && (
+              <>
+                <img
+                  src={resolveImageUrl(attachment.url)}
+                  alt="Ảnh chuẩn bị gửi"
+                  className="h-14 w-14 rounded-lg border border-stone-200 object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-medium text-stone-700">
+                    Đã đính kèm 1 hình ảnh
+                  </div>
+                  <div className="text-[11px] text-stone-400">
+                    Chọn ảnh khác nếu bạn muốn thay thế
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Gỡ ảnh đính kèm"
+                  onClick={() => setAttachment(null)}
+                  className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-stone-700 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </>
+            )
+          )}
+        </div>
+      )}
+
+      {isLinkOpen && (
+        <div className="mb-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="url"
+              value={linkUrl}
+              onChange={(e) => {
+                setLinkUrl(e.target.value);
+                if (linkError) setLinkError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyLink();
+                } else if (e.key === 'Escape') {
+                  setIsLinkOpen(false);
+                }
+              }}
+              placeholder="https://example.com"
+              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-amber-700 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={applyLink}
+              className="rounded-lg bg-amber-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-900 cursor-pointer"
+            >
+              Áp dụng
+            </button>
+            {editor?.isActive('link') && (
+              <button
+                type="button"
+                onClick={removeLink}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-700 hover:bg-stone-100 cursor-pointer"
+              >
+                <Unlink className="h-3.5 w-3.5" />
+                Gỡ
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsLinkOpen(false)}
+              className="rounded-lg px-2 py-1.5 text-xs text-stone-500 hover:bg-stone-200 cursor-pointer"
+            >
+              Hủy
+            </button>
+          </div>
+          {linkError && (
+            <p className="mt-1.5 text-xs text-red-600">{linkError}</p>
+          )}
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-stone-300 bg-white focus-within:border-amber-700 focus-within:ring-2 focus-within:ring-amber-700/15 transition">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-2.5 py-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <ToolbarButton
+              label="In đậm"
+              active={editor?.isActive('bold') ?? false}
+              onClick={() => editor?.chain().focus().toggleBold().run()}
+            >
+              <Bold className="h-4 w-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              label="In nghiêng"
+              active={editor?.isActive('italic') ?? false}
+              onClick={() => editor?.chain().focus().toggleItalic().run()}
+            >
+              <Italic className="h-4 w-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              label="Danh sách chấm"
+              active={editor?.isActive('bulletList') ?? false}
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+            >
+              <List className="h-4 w-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              label="Danh sách số"
+              active={editor?.isActive('orderedList') ?? false}
+              onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+            >
+              <ListOrdered className="h-4 w-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              label="Chèn liên kết"
+              active={(editor?.isActive('link') ?? false) || isLinkOpen}
+              onClick={openLinkPopover}
+            >
+              <Link2 className="h-4 w-4" />
+            </ToolbarButton>
+
+            <div className="mx-1 h-4 w-px bg-stone-200" />
+
+            <ToolbarButton
+              label="Đính kèm ảnh"
+              active={Boolean(attachment)}
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <ImagePlus className="h-4 w-4" />
+            </ToolbarButton>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              aria-label="Chọn tệp ảnh đính kèm"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </div>
+
+          <span className="hidden sm:inline text-[11px] text-stone-400">
+            Enter để gửi · Shift+Enter xuống dòng
+          </span>
+        </div>
+
+        <div className="flex items-end gap-2 p-1.5">
+          <div className="flex-1 min-w-0">
+            <EditorContent editor={editor} />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSend}
+            disabled={!canSend}
+            aria-label="Gửi tin nhắn"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-800 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-amber-900 disabled:opacity-45 disabled:cursor-not-allowed transition shrink-0 cursor-pointer"
+          >
+            {isUploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>Gửi</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ToolbarButtonProps {
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+function ToolbarButton({
+  label,
+  active = false,
+  disabled = false,
+  onClick,
+  children,
+}: ToolbarButtonProps) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={`rounded-lg p-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+        active
+          ? 'bg-amber-100 text-amber-900'
+          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}

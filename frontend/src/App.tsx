@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ChatHeader } from './components/ChatHeader';
+import { DisplayNameGate } from './components/DisplayNameGate';
+import { MessageComposer } from './components/MessageComposer';
+import { MessageList } from './components/MessageList';
+import { RoomSidebar } from './components/RoomSidebar';
+import { useChatRoom } from './hooks/useChatRoom';
+import { getRooms } from './services/api';
+import type { Room } from './types/chat';
+
+const SESSION_NAME_KEY = 'chat_display_name';
+const SESSION_ROOM_KEY = 'chat_active_room';
+
+export function App() {
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [isLoadingRooms, setIsLoadingRooms] = useState(true);
+  const [roomsError, setRoomsError] = useState<string | null>(null);
+
+  const [displayName, setDisplayName] = useState<string | null>(() => {
+    return sessionStorage.getItem(SESSION_NAME_KEY);
+  });
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(() => {
+    return sessionStorage.getItem(SESSION_ROOM_KEY);
+  });
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const loadRooms = useCallback(async () => {
+    setIsLoadingRooms(true);
+    setRoomsError(null);
+    try {
+      const list = await getRooms();
+      setRooms(list);
+    } catch (err) {
+      setRoomsError(
+        err instanceof Error ? err.message : 'Không thể tải danh sách phòng.',
+      );
+    } finally {
+      setIsLoadingRooms(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRooms();
+  }, [loadRooms]);
+
+  const {
+    messages,
+    connectionStatus,
+    isLoadingHistory,
+    historyError,
+    sendMessage,
+    retryMessage,
+    dismissFailedMessage,
+    reconnectNow,
+  } = useChatRoom({
+    roomId: displayName ? activeRoomId : null,
+    displayName,
+  });
+
+  const handleJoin = (name: string, roomId: string) => {
+    sessionStorage.setItem(SESSION_NAME_KEY, name);
+    sessionStorage.setItem(SESSION_ROOM_KEY, roomId);
+    setDisplayName(name);
+    setActiveRoomId(roomId);
+  };
+
+  const handleSelectRoom = (roomId: string) => {
+    sessionStorage.setItem(SESSION_ROOM_KEY, roomId);
+    setActiveRoomId(roomId);
+  };
+
+  const handleChangeName = () => {
+    sessionStorage.removeItem(SESSION_NAME_KEY);
+    setDisplayName(null);
+  };
+
+  if (!displayName || !activeRoomId) {
+    return (
+      <DisplayNameGate
+        rooms={rooms}
+        isLoadingRooms={isLoadingRooms}
+        roomsError={roomsError}
+        initialName={displayName ?? ''}
+        initialRoomId={activeRoomId}
+        onRetryLoadRooms={() => void loadRooms()}
+        onJoin={handleJoin}
+      />
+    );
+  }
+
+  const activeRoom = rooms.find((r) => r.id === activeRoomId);
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-stone-100">
+      <RoomSidebar
+        rooms={rooms}
+        activeRoomId={activeRoomId}
+        displayName={displayName}
+        isOpenMobile={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onSelectRoom={handleSelectRoom}
+        onChangeName={handleChangeName}
+      />
+
+      <main className="flex flex-1 flex-col min-w-0">
+        <ChatHeader
+          room={activeRoom}
+          connectionStatus={connectionStatus}
+          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+          onReconnectNow={reconnectNow}
+        />
+
+        <MessageList
+          messages={messages}
+          currentDisplayName={displayName}
+          isLoadingHistory={isLoadingHistory}
+          historyError={historyError}
+          onRetry={retryMessage}
+          onDismissFailed={dismissFailedMessage}
+        />
+
+        <MessageComposer
+          roomId={activeRoomId}
+          onSend={(html, image) => sendMessage({ html, image })}
+        />
+      </main>
+    </div>
+  );
+}
+
+export default App;

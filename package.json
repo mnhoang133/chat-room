@@ -9,6 +9,10 @@
     "start:api": "npm --prefix api start",
     "db:init": "npm --prefix api run db:init",
     "test:step2": "npm --prefix api run test:step2",
-    "test:acceptance": "npm --prefix api run test:acceptance"
+    "test:acceptance": "npm --prefix api run test:acceptance",
+    "install:frontend": "npm --prefix frontend install",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:frontend": "npm --prefix frontend run test -- --run"
   }
 }
