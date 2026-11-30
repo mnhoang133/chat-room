@@ -1,0 +1,14 @@
+{
+  "name": "realtime-chat-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Block 11 Week 10 - Realtime Web Application (Multi-room Chat with WebSocket, Rich Text Sanitization & Image Attachment)",
+  "scripts": {
+    "install:api": "npm --prefix api install",
+    "dev:api": "npm --prefix api run dev",
+    "start:api": "npm --prefix api start",
+    "db:init": "npm --prefix api run db:init",
+    "test:step2": "npm --prefix api run test:step2",
+    "test:acceptance": "npm --prefix api run test:acceptance"
+  }
+}
