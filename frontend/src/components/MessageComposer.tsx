@@ -13,11 +13,16 @@ import {
   ListOrdered,
   Loader2,
   Send,
+  Underline as UnderlineIcon,
   Unlink,
   X,
 } from 'lucide-react';
 import { resolveImageUrl } from '../config/env';
-import { ApiError, uploadImage } from '../services/api';
+import {
+  ApiError,
+  deleteUnattachedImage,
+  uploadImage,
+} from '../services/api';
 import type { ImageAttachment, MessageImage } from '../types/chat';
 import {
   isByteSizeExceeded,
@@ -35,15 +40,46 @@ interface RoomDraft {
   attachment: ImageAttachment | null;
 }
 
-function isValidLinkInput(raw: string): boolean {
+/**
+ * Chuẩn hóa URL người dùng nhập:
+ * - Nếu nhập "google.com" chưa có scheme -> tự thêm "https://google.com"
+ * - Chỉ cho phép http:, https:, mailto:
+ */
+function normalizeAndValidateLinkUrl(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return false;
-  try {
-    const parsed = new URL(trimmed);
-    return ['http:', 'https:', 'mailto:'].includes(parsed.protocol);
-  } catch {
-    return false;
+  if (!trimmed) return null;
+
+  // Chặn ngay nếu cố tình nhập scheme nguy hiểm như javascript:, data:, vbscript:
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return ['http:', 'https:', 'mailto:'].includes(parsed.protocol)
+        ? trimmed
+        : null;
+    } catch {
+      return null;
+    }
   }
+
+  // Nếu người dùng nhập domain trần (vd: google.com, mdn.io/docs) -> tự thêm https://
+  const withHttps = `https://${trimmed}`;
+  try {
+    const parsed = new URL(withHttps);
+    if (!parsed.hostname || !parsed.hostname.includes('.')) {
+      return null;
+    }
+    return withHttps;
+  } catch {
+    return null;
+  }
+}
+
+function escapeHtmlText(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
@@ -52,6 +88,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
   const [composerError, setComposerError] = useState<string | null>(null);
   const [isLinkOpen, setIsLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkText, setLinkText] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const [, setEditorTick] = useState(0);
 
@@ -59,6 +96,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
   const draftsRef = useRef<Map<string, RoomDraft>>(new Map());
   const prevRoomIdRef = useRef<string>(roomId);
   const attachmentRef = useRef<ImageAttachment | null>(attachment);
+  const savedSelectionRef = useRef<{ from: number; to: number } | null>(null);
   attachmentRef.current = attachment;
 
   const editor = useEditor({
@@ -88,7 +126,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
     editorProps: {
       attributes: {
         class:
-          'rich-content min-h-[44px] max-h-36 overflow-y-auto px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none',
+          'rich-content no-scrollbar min-h-[42px] max-h-36 overflow-y-auto px-3 py-2 text-stone-900 dark:text-stone-100 focus:outline-none',
       },
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -177,15 +215,15 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Reset input để có thể chọn lại cùng một file nếu cần thử lại
     e.target.value = '';
     if (!file) return;
 
     setComposerError(null);
     setIsUploading(true);
+    const previousId = attachmentRef.current?.id ?? null;
 
     try {
-      const uploaded = await uploadImage(file);
+      const uploaded = await uploadImage(file, previousId);
       setAttachment(uploaded);
     } catch (err) {
       const message =
@@ -198,26 +236,78 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
     }
   };
 
+  const handleRemoveAttachment = () => {
+    const current = attachmentRef.current;
+    setAttachment(null);
+    if (current?.id) {
+      void deleteUnattachedImage(current.id);
+    }
+  };
+
   const openLinkPopover = () => {
     if (!editor) return;
+    if (isLinkOpen) {
+      setIsLinkOpen(false);
+      return;
+    }
+
+    // Nếu đang ở trong một link có sẵn, mở rộng vùng chọn ra toàn bộ link đó
+    if (editor.isActive('link')) {
+      editor.chain().focus().extendMarkRange('link').run();
+    }
+
+    const { from, to } = editor.state.selection;
+    savedSelectionRef.current = { from, to };
+    const selectedText = editor.state.doc.textBetween(from, to, ' ').trim();
     const currentHref = (editor.getAttributes('link').href as string) ?? '';
+
+    setLinkText(selectedText);
     setLinkUrl(currentHref || 'https://');
     setLinkError(null);
-    setIsLinkOpen((open) => !open);
+    setIsLinkOpen(true);
   };
 
   const applyLink = () => {
     if (!editor) return;
-    if (!isValidLinkInput(linkUrl)) {
-      setLinkError('Liên kết phải bắt đầu bằng http://, https:// hoặc mailto:');
+    const validHref = normalizeAndValidateLinkUrl(linkUrl);
+    if (!validHref) {
+      setLinkError(
+        'Vui lòng nhập liên kết hợp lệ (ví dụ: https://developer.mozilla.org).',
+      );
       return;
     }
-    editor
-      .chain()
-      .focus()
-      .extendMarkRange('link')
-      .setLink({ href: linkUrl.trim() })
-      .run();
+
+    const sel = savedSelectionRef.current ?? {
+      from: editor.state.selection.from,
+      to: editor.state.selection.to,
+    };
+    const originalText = editor.state.doc
+      .textBetween(sel.from, sel.to, ' ')
+      .trim();
+    const displayLabel = linkText.trim() || originalText || validHref;
+
+    if (sel.from !== sel.to && displayLabel === originalText) {
+      // Đã bôi đen chữ sẵn và giữ nguyên chữ -> gắn mark link trực tiếp lên vùng chọn
+      editor
+        .chain()
+        .focus()
+        .setTextSelection(sel)
+        .setLink({ href: validHref })
+        .run();
+    } else {
+      // Chưa bôi đen chữ hoặc người dùng nhập chữ hiển thị mới -> chèn thẻ <a> tại vị trí con trỏ
+      const safeHref = escapeHtmlText(validHref);
+      const safeLabel = escapeHtmlText(displayLabel);
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(
+          sel,
+          `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${safeLabel}</a> `,
+        )
+        .run();
+    }
+
     setIsLinkOpen(false);
     setLinkError(null);
   };
@@ -234,7 +324,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
     !isUploading && !isMessageEmpty(currentHtml, Boolean(attachment));
 
   return (
-    <div className="border-t border-stone-200 bg-white px-3 py-3 sm:px-5 sm:py-3.5 dark:border-stone-800 dark:bg-stone-900 transition-colors">
+    <div className="border-t border-stone-200/80 bg-white px-3 py-3 sm:px-5 sm:py-3.5 dark:border-stone-800 dark:bg-stone-900 transition-colors">
       {composerError && (
         <div
           role="alert"
@@ -272,16 +362,16 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-medium text-stone-700 dark:text-stone-200">
-                    Đã đính kèm 1 hình ảnh
+                    Đã đính kèm 1 hình ảnh ({attachment.width}×{attachment.height})
                   </div>
                   <div className="text-[11px] text-stone-400 dark:text-stone-500">
-                    Chọn ảnh khác nếu bạn muốn thay thế
+                    Bấm X để hủy và xóa ảnh nháp, hoặc chọn ảnh khác thay thế
                   </div>
                 </div>
                 <button
                   type="button"
                   aria-label="Gỡ ảnh đính kèm"
-                  onClick={() => setAttachment(null)}
+                  onClick={handleRemoveAttachment}
                   className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-200 hover:text-stone-700 dark:hover:bg-stone-700 dark:hover:text-stone-200 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
@@ -293,53 +383,83 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
       )}
 
       {isLinkOpen && (
-        <div className="mb-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5 dark:border-stone-700 dark:bg-stone-800">
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="url"
-              value={linkUrl}
-              onChange={(e) => {
-                setLinkUrl(e.target.value);
-                if (linkError) setLinkError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  applyLink();
-                } else if (e.key === 'Escape') {
-                  setIsLinkOpen(false);
-                }
-              }}
-              placeholder="https://example.com"
-              className="flex-1 min-w-[200px] rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-accent-700 focus:outline-none dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
-            />
-            <button
-              type="button"
-              onClick={applyLink}
-              className="rounded-lg bg-accent-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-900 dark:bg-accent-700 dark:hover:bg-accent-600 cursor-pointer"
-            >
-              Áp dụng
-            </button>
+        <div className="mb-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3 dark:border-stone-700 dark:bg-stone-800 space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">
+                Chữ hiển thị (tùy chọn)
+              </label>
+              <input
+                type="text"
+                value={linkText}
+                onChange={(e) => setLinkText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyLink();
+                  } else if (e.key === 'Escape') {
+                    setIsLinkOpen(false);
+                  }
+                }}
+                placeholder="Ví dụ: Tài liệu MDN"
+                className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-accent-700 focus:outline-none dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-stone-500 dark:text-stone-400 mb-1">
+                Địa chỉ liên kết (URL)
+              </label>
+              <input
+                type="url"
+                value={linkUrl}
+                autoFocus
+                onChange={(e) => {
+                  setLinkUrl(e.target.value);
+                  if (linkError) setLinkError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyLink();
+                  } else if (e.key === 'Escape') {
+                    setIsLinkOpen(false);
+                  }
+                }}
+                placeholder="https://example.com"
+                className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-900 focus:border-accent-700 focus:outline-none dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
             {editor?.isActive('link') && (
               <button
                 type="button"
                 onClick={removeLink}
-                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs text-stone-700 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer"
               >
                 <Unlink className="h-3.5 w-3.5" />
-                Gỡ
+                Gỡ liên kết
               </button>
             )}
             <button
               type="button"
               onClick={() => setIsLinkOpen(false)}
-              className="rounded-lg px-2 py-1.5 text-xs text-stone-500 hover:bg-stone-200 dark:text-stone-400 dark:hover:bg-stone-700 cursor-pointer"
+              className="rounded-lg px-2.5 py-1 text-xs text-stone-500 hover:bg-stone-200 dark:text-stone-400 dark:hover:bg-stone-700 cursor-pointer"
             >
               Hủy
             </button>
+            <button
+              type="button"
+              onClick={applyLink}
+              className="rounded-lg bg-accent-800 px-3 py-1 text-xs font-medium text-white hover:bg-accent-900 dark:bg-accent-700 dark:hover:bg-accent-600 cursor-pointer"
+            >
+              Áp dụng
+            </button>
           </div>
+
           {linkError && (
-            <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+            <p className="text-xs text-red-600 dark:text-red-400">
               {linkError}
             </p>
           )}
@@ -350,7 +470,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
         <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-2.5 py-1.5 dark:border-stone-700/80">
           <div className="flex flex-wrap items-center gap-1">
             <ToolbarButton
-              label="In đậm"
+              label="In đậm (Ctrl+B)"
               active={editor?.isActive('bold') ?? false}
               onClick={() => editor?.chain().focus().toggleBold().run()}
             >
@@ -358,11 +478,19 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             </ToolbarButton>
 
             <ToolbarButton
-              label="In nghiêng"
+              label="In nghiêng (Ctrl+I)"
               active={editor?.isActive('italic') ?? false}
               onClick={() => editor?.chain().focus().toggleItalic().run()}
             >
               <Italic className="h-4 w-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              label="Gạch chân (Ctrl+U)"
+              active={editor?.isActive('underline') ?? false}
+              onClick={() => editor?.chain().focus().toggleUnderline().run()}
+            >
+              <UnderlineIcon className="h-4 w-4" />
             </ToolbarButton>
 
             <ToolbarButton
@@ -403,7 +531,7 @@ export function MessageComposer({ roomId, onSend }: MessageComposerProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               aria-label="Chọn tệp ảnh đính kèm"
               onChange={handleFileChange}
               className="hidden"

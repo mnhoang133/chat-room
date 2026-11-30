@@ -164,6 +164,18 @@ router.post('/', (req, res) => {
     }
 
     try {
+      // Nếu client đang thay thế ảnh nháp cũ chưa gửi (previousImageId), tự động xóa ảnh nháp cũ để không tạo rác
+      const prevId = typeof req.body?.previousImageId === 'string' ? req.body.previousImageId.trim() : '';
+      if (prevId) {
+        const delPrev = await pool.query(
+          `DELETE FROM images WHERE id = $1 AND status = 'unattached' RETURNING storage_key`,
+          [prevId]
+        );
+        for (const r of delPrev.rows) {
+          await fs.promises.unlink(path.join(UPLOADS_DIR, r.storage_key)).catch(() => {});
+        }
+      }
+
       const image = await processAndStoreImageBuffer(req.file.buffer);
       return res.status(201).json({
         image: {
@@ -202,6 +214,36 @@ router.post('/', (req, res) => {
       });
     }
   });
+});
+
+// DELETE /api/images/:imageId (Xóa ngay ảnh nháp unattached khi người dùng bấm gỡ ảnh trên ô soạn thảo)
+router.delete('/:imageId', async (req, res) => {
+  const { imageId } = req.params;
+  try {
+    const delRes = await pool.query(
+      `DELETE FROM images WHERE id = $1 AND status = 'unattached' RETURNING id, storage_key`,
+      [imageId]
+    );
+    if (delRes.rowCount === 0) {
+      return res.status(404).json({
+        error: {
+          code: 'IMAGE_NOT_FOUND_OR_ATTACHED',
+          message: 'Ảnh không tồn tại hoặc đã được gắn vào tin nhắn.',
+        },
+      });
+    }
+    const filePath = path.join(UPLOADS_DIR, delRes.rows[0].storage_key);
+    await fs.promises.unlink(filePath).catch(() => {});
+    return res.status(200).json({ deleted: true, id: imageId });
+  } catch (err) {
+    console.error('[DELETE /api/images/:imageId] Error:', err);
+    return res.status(500).json({
+      error: {
+        code: 'DELETE_IMAGE_FAILED',
+        message: 'Không thể xóa ảnh nháp.',
+      },
+    });
+  }
 });
 
 // POST /api/images/cleanup (Dọn ảnh mồ côi unattached quá hạn)

@@ -39,7 +39,7 @@ app.use(
       }
       return callback(new Error(`Origin "${origin}" bị chặn bởi chính sách CORS.`));
     },
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     credentials: true,
   })
 );

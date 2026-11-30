@@ -2,8 +2,8 @@ const sanitizeHtml = require('sanitize-html');
 
 const MAX_MESSAGE_BYTES = parseInt(process.env.MAX_MESSAGE_BYTES || '10240', 10);
 
-// Allowlist đúng yêu cầu đề bài: Đoạn văn (p, br), đậm (strong), nghiêng (em), danh sách (ul, ol, li), link (a)
-const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a'];
+// Allowlist đúng yêu cầu đề bài: Đoạn văn (p, br), đậm (strong), nghiêng (em), gạch chân (u), danh sách (ul, ol, li), link (a)
+const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 'ul', 'ol', 'li', 'a'];
 const ALLOWED_SCHEMES = ['http', 'https', 'mailto'];
 
 const SANITIZE_OPTIONS = {

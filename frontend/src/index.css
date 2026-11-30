@@ -16,6 +16,12 @@
   --color-accent-950: var(--accent-950);
 }
 
+:root {
+  --chat-font-size: 14.5px;
+  --chat-bg-light: #f7f1e6;
+  --chat-bg-dark: #17130e;
+}
+
 :root,
 :root[data-theme="amber"] {
   --accent-50: #fffbeb;
@@ -87,7 +93,32 @@
   --accent-950: #4c0519;
 }
 
+/* Màu nền động của khung chat */
+.chat-canvas-bg {
+  background-color: var(--chat-bg-light);
+}
+
+.dark .chat-canvas-bg {
+  background-color: var(--chat-bg-dark);
+}
+
+/* Ẩn hoàn toàn thanh cuộn dọc/ngang nhưng vẫn lăn chuột mượt mà */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Định dạng hiển thị cho nội dung rich text (tin nhắn & trình soạn thảo) */
+.rich-content {
+  font-size: var(--chat-font-size, 14.5px);
+}
+
 .rich-content p {
   margin: 0.15rem 0;
 }
@@ -116,10 +147,22 @@
   margin: 0.1rem 0;
 }
 
+.rich-content u {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
 .rich-content a {
   text-decoration: underline;
-  text-underline-offset: 2px;
-  font-weight: 500;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rich-content a:hover {
+  opacity: 0.85;
 }
 
 /* Placeholder cho Tiptap */

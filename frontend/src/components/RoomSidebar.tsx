@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Hash,
   LogOut,
   MessageSquare,
   Plus,
   RefreshCw,
+  Search,
   X,
 } from 'lucide-react';
 import type { Room } from '../types/chat';
@@ -36,8 +37,17 @@ export function RoomSidebar({
 }: RoomSidebarProps) {
   const [isAddingRoom, setIsAddingRoom] = useState(false);
   const [newRoomName, setNewRoomName] = useState('');
+  const [roomFilter, setRoomFilter] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  const filteredRooms = useMemo(() => {
+    const q = roomFilter.trim().toLowerCase();
+    if (!q) return rooms;
+    return rooms.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q),
+    );
+  }, [rooms, roomFilter]);
 
   const handleCreateSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -63,15 +73,17 @@ export function RoomSidebar({
     }
   };
 
+  const avatarInitial = (displayName.trim()[0] || 'U').toUpperCase();
+
   const sidebarContent = (
-    <div className="flex h-full w-64 flex-col border-r border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-900 transition-colors">
-      <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3.5 dark:border-stone-800">
+    <div className="flex h-full w-64 flex-col border-r border-stone-200/80 bg-stone-50/95 dark:border-stone-800 dark:bg-stone-900 transition-colors">
+      <div className="flex items-center justify-between border-b border-stone-200/80 px-4 py-3.5 dark:border-stone-800">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-800 text-white dark:bg-accent-700">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-800 text-white shadow-2xs dark:bg-accent-700">
             <MessageSquare className="h-4 w-4" />
           </div>
           <span className="font-semibold text-stone-900 dark:text-stone-100">
-            Phòng chat
+            Chat Room
           </span>
         </div>
         <button
@@ -84,12 +96,12 @@ export function RoomSidebar({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-1">
-        <div className="flex items-center justify-between px-2.5 py-1">
-          <span className="text-xs font-medium text-stone-400 dark:text-stone-500">
-            Danh sách phòng
+      <div className="flex-1 overflow-y-auto no-scrollbar p-3 space-y-2">
+        <div className="flex items-center justify-between px-2 py-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+            Danh sách phòng ({rooms.length})
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={onRefreshRooms}
@@ -114,10 +126,23 @@ export function RoomSidebar({
           </div>
         </div>
 
+        {rooms.length > 5 && (
+          <div className="relative px-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+            <input
+              type="text"
+              value={roomFilter}
+              onChange={(e) => setRoomFilter(e.target.value)}
+              placeholder="Lọc phòng..."
+              className="w-full rounded-xl border border-stone-200 bg-white pl-8 pr-2.5 py-1.5 text-xs text-stone-800 placeholder:text-stone-400 focus:border-accent-700 focus:outline-none dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
+            />
+          </div>
+        )}
+
         {isAddingRoom && (
           <form
             onSubmit={handleCreateSubmit}
-            className="mb-2 rounded-xl border border-stone-200 bg-white p-2.5 space-y-2 dark:border-stone-700 dark:bg-stone-800"
+            className="mb-2 rounded-xl border border-stone-200 bg-white p-2.5 space-y-2 shadow-2xs dark:border-stone-700 dark:bg-stone-800"
           >
             <input
               type="text"
@@ -162,7 +187,7 @@ export function RoomSidebar({
         )}
 
         <nav className="space-y-1">
-          {rooms.map((room) => {
+          {filteredRooms.map((room) => {
             const isActive = room.id === activeRoomId;
             const cleanName = room.name.replace(/^#\s*/, '');
             return (
@@ -175,7 +200,7 @@ export function RoomSidebar({
                 }}
                 className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition cursor-pointer ${
                   isActive
-                    ? 'bg-accent-800 text-white shadow-sm dark:bg-accent-700'
+                    ? 'bg-accent-800 text-white shadow-xs dark:bg-accent-700'
                     : 'text-stone-700 hover:bg-stone-200/70 dark:text-stone-300 dark:hover:bg-stone-800'
                 }`}
               >
@@ -193,14 +218,19 @@ export function RoomSidebar({
         </nav>
       </div>
 
-      <div className="border-t border-stone-200 p-3 dark:border-stone-800">
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-white border border-stone-200 px-3 py-2 dark:border-stone-700 dark:bg-stone-800">
-          <div className="min-w-0">
-            <div className="text-xs text-stone-400 dark:text-stone-500">
-              Đang tham gia với tên
+      <div className="border-t border-stone-200/80 p-3 dark:border-stone-800">
+        <div className="flex items-center justify-between gap-2.5 rounded-xl bg-white border border-stone-200/90 px-3 py-2 shadow-2xs dark:border-stone-700 dark:bg-stone-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-100 text-xs font-bold text-accent-900 dark:bg-accent-900/70 dark:text-accent-200">
+              {avatarInitial}
             </div>
-            <div className="truncate text-sm font-semibold text-stone-800 dark:text-stone-100">
-              {displayName}
+            <div className="min-w-0">
+              <div className="text-[11px] text-stone-400 dark:text-stone-500">
+                Tên hiển thị
+              </div>
+              <div className="truncate text-sm font-semibold text-stone-800 dark:text-stone-100">
+                {displayName}
+              </div>
             </div>
           </div>
           <button
@@ -225,7 +255,7 @@ export function RoomSidebar({
       {isOpenMobile && (
         <div className="fixed inset-0 z-40 flex md:hidden">
           <div
-            className="fixed inset-0 bg-stone-900/50"
+            className="fixed inset-0 bg-stone-900/50 backdrop-blur-2xs"
             onClick={onCloseMobile}
           />
           <aside className="relative z-10 h-full">{sidebarContent}</aside>

@@ -1,12 +1,11 @@
 import {
+  Hash,
   Menu,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
-  Sun,
 } from 'lucide-react';
-import type { ThemeColor } from '../hooks/useTheme';
+import type { ChatBgId, ChatFontSizeId, ThemeColor } from '../hooks/useTheme';
 import type { ConnectionStatus, Room } from '../types/chat';
 import { ThemePicker } from './ThemePicker';
 
@@ -19,6 +18,10 @@ interface ChatHeaderProps {
   onToggleNightShift: () => void;
   themeColor: ThemeColor;
   onSelectThemeColor: (color: ThemeColor) => void;
+  chatBg?: ChatBgId;
+  onSelectChatBg?: (bg: ChatBgId) => void;
+  fontSize?: ChatFontSizeId;
+  onSelectFontSize?: (size: ChatFontSizeId) => void;
   onOpenMobileMenu: () => void;
   onReconnectNow: () => void;
 }
@@ -62,15 +65,20 @@ export function ChatHeader({
   onToggleNightShift,
   themeColor,
   onSelectThemeColor,
+  chatBg,
+  onSelectChatBg,
+  fontSize,
+  onSelectFontSize,
   onOpenMobileMenu,
   onReconnectNow,
 }: ChatHeaderProps) {
   const statusInfo = STATUS_UI[connectionStatus];
   const showReconnectBtn =
     connectionStatus === 'reconnecting' || connectionStatus === 'disconnected';
+  const cleanRoomName = (room?.name ?? 'Phòng chat').replace(/^#\s*/, '');
 
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900 transition-colors">
+    <header className="flex items-center justify-between gap-3 border-b border-stone-200/80 bg-white/95 backdrop-blur-xs px-4 py-3 dark:border-stone-800 dark:bg-stone-900/95 transition-colors">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
@@ -83,8 +91,8 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onToggleDesktopSidebar}
-          title={isDesktopSidebarOpen ? 'Ẩn thanh bên' : 'Hiện thanh bên'}
-          aria-label={isDesktopSidebarOpen ? 'Ẩn thanh bên' : 'Hiện thanh bên'}
+          title={isDesktopSidebarOpen ? 'Ẩn danh sách phòng' : 'Hiện danh sách phòng'}
+          aria-label={isDesktopSidebarOpen ? 'Ẩn danh sách phòng' : 'Hiện danh sách phòng'}
           className="hidden md:inline-flex rounded-lg p-1.5 text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 cursor-pointer"
         >
           {isDesktopSidebarOpen ? (
@@ -93,9 +101,14 @@ export function ChatHeader({
             <PanelLeftOpen className="h-5 w-5" />
           )}
         </button>
-        <h2 className="truncate text-base font-semibold text-stone-900 dark:text-stone-100">
-          {room?.name ?? 'Phòng chat'}
-        </h2>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent-100 text-accent-800 dark:bg-accent-950 dark:text-accent-300">
+            <Hash className="h-4 w-4" />
+          </span>
+          <h2 className="truncate text-base font-semibold text-stone-900 dark:text-stone-100">
+            {cleanRoomName}
+          </h2>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
@@ -118,29 +131,15 @@ export function ChatHeader({
         )}
 
         <ThemePicker
+          isNightShift={isNightShift}
+          onToggleNightShift={onToggleNightShift}
           themeColor={themeColor}
           onSelectTheme={onSelectThemeColor}
+          chatBg={chatBg}
+          onSelectChatBg={onSelectChatBg}
+          fontSize={fontSize}
+          onSelectFontSize={onSelectFontSize}
         />
-
-        <button
-          type="button"
-          onClick={onToggleNightShift}
-          title={isNightShift ? 'Chuyển sang chế độ sáng' : 'Bật Night Shift'}
-          aria-label={isNightShift ? 'Chuyển sang chế độ sáng' : 'Bật Night Shift'}
-          className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 cursor-pointer transition"
-        >
-          {isNightShift ? (
-            <>
-              <Sun className="h-3.5 w-3.5 text-amber-400" />
-              <span className="hidden md:inline">Sáng</span>
-            </>
-          ) : (
-            <>
-              <Moon className="h-3.5 w-3.5 text-accent-700" />
-              <span className="hidden md:inline">Night Shift</span>
-            </>
-          )}
-        </button>
       </div>
     </header>
   );

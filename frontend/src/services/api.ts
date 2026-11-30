@@ -124,10 +124,17 @@ export async function getRoomMessages(
 
 /**
  * POST /api/images — Upload ảnh đính kèm (multipart/form-data, field 'image').
+ * Nếu có previousImageId (ảnh nháp trước đó chưa gửi), gửi kèm để server dọn ngay tránh tạo rác.
  */
-export async function uploadImage(file: File): Promise<ImageAttachment> {
+export async function uploadImage(
+  file: File,
+  previousImageId?: string | null,
+): Promise<ImageAttachment> {
   const formData = new FormData();
   formData.append('image', file);
+  if (previousImageId) {
+    formData.append('previousImageId', previousImageId);
+  }
 
   const res = await fetch(`${getApiBaseUrl()}/api/images`, {
     method: 'POST',
@@ -140,4 +147,17 @@ export async function uploadImage(file: File): Promise<ImageAttachment> {
 
   const data = (await res.json()) as { image: ImageAttachment };
   return data.image;
+}
+
+/**
+ * DELETE /api/images/:imageId — Xóa ngay ảnh nháp unattached khi người dùng bấm gỡ ảnh trước khi gửi.
+ */
+export async function deleteUnattachedImage(imageId: string): Promise<void> {
+  try {
+    await fetch(`${getApiBaseUrl()}/api/images/${encodeURIComponent(imageId)}`, {
+      method: 'DELETE',
+    });
+  } catch {
+    // Bỏ qua lỗi mạng khi dọn ảnh nháp
+  }
 }

@@ -34,8 +34,16 @@ export function App() {
     }
   });
 
-  const { isNightShift, toggleNightShift, themeColor, setThemeColor } =
-    useTheme();
+  const {
+    isNightShift,
+    toggleNightShift,
+    themeColor,
+    setThemeColor,
+    chatBg,
+    setChatBg,
+    fontSize,
+    setFontSize,
+  } = useTheme();
 
   const toggleDesktopSidebar = useCallback(() => {
     setIsDesktopSidebarOpen((prev) => {
@@ -43,7 +51,7 @@ export function App() {
       try {
         localStorage.setItem(SIDEBAR_OPEN_KEY, String(next));
       } catch {
-        // Bỏ qua nếu trình duyệt chặn storage
+        // ignore
       }
       return next;
     });
@@ -119,6 +127,10 @@ export function App() {
         onToggleNightShift={toggleNightShift}
         themeColor={themeColor}
         onSelectThemeColor={setThemeColor}
+        chatBg={chatBg}
+        onSelectChatBg={setChatBg}
+        fontSize={fontSize}
+        onSelectFontSize={setFontSize}
         onRetryLoadRooms={() => void loadRooms()}
         onJoin={handleJoin}
       />
@@ -128,7 +140,7 @@ export function App() {
   const activeRoom = rooms.find((r) => r.id === activeRoomId);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-stone-100 dark:bg-stone-950 transition-colors">
+    <div className="flex h-screen w-screen overflow-hidden chat-canvas-bg transition-colors">
       <RoomSidebar
         rooms={rooms}
         activeRoomId={activeRoomId}
@@ -152,6 +164,10 @@ export function App() {
           onToggleNightShift={toggleNightShift}
           themeColor={themeColor}
           onSelectThemeColor={setThemeColor}
+          chatBg={chatBg}
+          onSelectChatBg={setChatBg}
+          fontSize={fontSize}
+          onSelectFontSize={setFontSize}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           onReconnectNow={reconnectNow}
         />

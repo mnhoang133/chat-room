@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 
-const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'ul', 'ol', 'li', 'a'];
+const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 'ul', 'ol', 'li', 'a'];
 const ALLOWED_ATTR = ['href', 'target', 'rel'];
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
